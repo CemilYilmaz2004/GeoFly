@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4d3a">
+<title>GeoFly Advisor – mobile app</title>
+<meta name="claude:search" content="Phone app prototype of the GeoFly advisor for vineyard cooperatives, with simulated data. A field advisor sees each morning which plots to visit first, opens a plot to compare normal and multispectral drone scans, confirms or rejects the alert with undo, plans a driving route on a tappable parcel map, and reviews the season's results. Bottom tab bar, onboarding cards and large thumb-friendly buttons in deep vine green with a wine-red accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE a shipped field app the advisor opens in the car at 7 am, one thumb on the phone
+   IDEA the agronomist's morning field sheet, pocket-sized: what to visit first, and why
+   PICTURE the ranked plot cards; the parcel map and the scan are the pictures of their tabs
+   COLOUR leaf-white ground, deep vine green bars and header, wine red only for actions and urgency
+   TYPE Plus Jakarta Sans, 4 sizes (28 / 18 / 15 / 13); LAYOUT one column, sticky header, bottom tab bar in the thumb zone */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f1,#0f1512);--card:light-dark(#fff,#18211c);--line:light-dark(#dfe5dc,#2a352e);--ink:light-dark(#16211b,#e8efe9);--mute:light-dark(#56645b,#a3b3a8);--vine:light-dark(#1f4d3a,#1c3d30);--vine2:light-dark(#2d6a50,#6fbf95);--vink:#eef5f0;--leaf:light-dark(#e7efe6,#1d2a23);--wine:light-dark(#9b2d5a,#e06a9b);--winebg:light-dark(#f7e8ef,#3a1b29);--hi:#e2542f;--me:#e9a531;--lo:#6faa73}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:light-dark(#dfe7dc,#070b09);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--wine);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.12;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:480px;margin:0 auto;min-height:100%;background:var(--bg);position:relative;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+@media(min-width:600px){#app{box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.18)}}
+.hd{position:sticky;top:0;z-index:5;background:var(--vine);color:var(--vink);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.hd .b{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}
+.hd .c{font-size:13px;color:#c3d8ca;line-height:1.25;margin-left:2px}
+.hd .i{margin-left:auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--vink)}
+.sim{font-size:13px;color:var(--mute);background:var(--leaf);padding:7px 16px;text-align:center}
+.view{display:none;padding:18px 16px 24px;animation:in .2s ease-out}.view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sub{color:var(--mute);margin-top:6px}
+h1{font-size:28px}
+h2{font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px}
+.sec small{color:var(--mute);font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:10px 16px;font-weight:700;width:100%}
+.btn.p{background:var(--wine);color:#fff}.btn.g{background:var(--vine);color:var(--vink)}.btn.s{background:var(--card);border:1px solid var(--line)}
+.seg{display:flex;background:var(--leaf);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:40px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+</style>
+<div id="app">
+<header class="hd">
+ <span class="b"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#eef5f0"/><path d="M7 16h16M15 9v4" stroke="#1f4d3a" stroke-width="2.4" stroke-linecap="round"/><circle cx="8" cy="12" r="2.6" fill="#1f4d3a"/><circle cx="22" cy="12" r="2.6" fill="#1f4d3a"/><circle cx="15" cy="20" r="3.4" fill="#9b2d5a"/></svg>GeoFly</span>
+ <span class="c">Viña Nueva co-op<br>Javier · advisor</span>
+ <button class="i" id="helpBtn" aria-label="How GeoFly works"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" stroke-linecap="round"/></svg></button>
+</header>
+<div class="sim">Prototype · all co-ops, members, plots and numbers are simulated</div>
+
+<style>
+.wx{display:flex;gap:12px;align-items:center;background:var(--winebg);border-radius:16px;padding:14px;margin-top:16px}
+.wx .ic{width:42px;height:42px;border-radius:12px;background:var(--wine);color:#fff;display:grid;place-items:center;flex:none}
+.wx b{display:block}.wx span{font-size:13px;color:var(--mute)}
+.prog{margin-top:12px;padding:14px}
+.prog .t{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:8px}
+.prog .t b{color:var(--ink);font-size:15px}
+.bar{height:10px;background:var(--leaf);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--vine2);border-radius:5px;transition:width .3s}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pc{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:14px;min-height:76px}
+.pc:active{transform:scale(.99)}
+.rk{width:36px;height:36px;border-radius:50%;background:var(--vine);color:var(--vink);display:grid;place-items:center;font-weight:800}
+.pc .n{font-weight:700;font-size:15px}
+.pc .m{font-size:13px;color:var(--mute)}
+.sc{text-align:right}.sc b{display:block;font-size:22px;font-weight:800;line-height:1}.sc span{font-size:12px;color:var(--mute)}
+.pc.done{opacity:.62}.pc.done .rk{background:var(--line);color:var(--mute)}
+.st{font-size:12px;font-weight:700;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.st.ok{background:var(--leaf);color:var(--vine2)}.st.no{background:var(--line);color:var(--mute)}
+.empty{padding:22px;text-align:center;color:var(--mute)}
+</style>
+<section class="view" id="v-today" aria-label="Today">
+ <h1 id="greet">Good morning, Javier</h1>
+ <div class="sub" id="gsub">Scanned overnight · ranked by risk · 06:40</div>
+ <div class="wx"><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 15a5 5 0 1 1 9.6-2H17a3.5 3.5 0 0 1 0 7H7"/><path d="M9 21l1-2M13 21l1-2"/></svg></span><div><b>Mildew weather: high</b><span>Humid nights, 18–24 °C · best treatment window Thu 07:00–11:00</span></div></div>
+ <div class="card prog"><div class="t"><span>Checked today</span><b class="num" id="pTxt">0 of 8</b></div><div class="bar"><i id="pBar" style="width:0"></i></div></div>
+ <div class="sec"><h2>Visit first</h2><small>risk 70+</small></div>
+ <ul class="plist" id="lHigh"></ul>
+ <button class="btn g" id="toRoute" style="margin-top:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>Plan the route for these plots</button>
+ <div class="sec"><h2>Can wait</h2><small>check this week</small></div>
+ <ul class="plist" id="lRest"></ul>
+</section>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 14px;font-size:13.5px;font-weight:700;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--vine);color:var(--vink);border-color:var(--vine)}
+.mapc{margin-top:12px;overflow:hidden}
+.mapc svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.pl{stroke:var(--card);stroke-width:2.5}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.info{margin-top:12px;padding:14px;display:none}.info.on{display:block;animation:in .2s}
+.info .r{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.info .acts{display:flex;gap:8px;margin-top:12px}
+.hint2{font-size:13px;color:var(--mute);margin:10px 2px 0}
+</style>
+<section class="view" id="v-map" aria-label="Map">
+ <h1>Member plots</h1>
+ <div class="sub">63 plots · 375 ha · risk from the last scan</div>
+ <div class="chips" id="chips" style="margin-top:14px"><button data-f="all" aria-pressed="true">All plots</button><button data-f="att" aria-pressed="false">Needs attention</button></div>
+ <div class="card mapc"><svg id="map" role="img" aria-label="Map of member plots coloured by risk"></svg>
+  <div class="leg"><span><i class="dot" style="background:var(--hi)"></i>High</span><span><i class="dot" style="background:var(--me)"></i>Medium</span><span><i class="dot" style="background:var(--lo)"></i>Low</span><span><i class="dot" style="background:var(--vine);border-radius:3px"></i>Drone station</span></div></div>
+ <div class="card info" id="info" aria-live="polite"></div>
+ <p class="hint2" id="mapHint">Tap any plot for details. Numbers show today's top 4.</p>
+</section>
+
+<style>
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.tot div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.tot b{display:block;font-size:20px;font-weight:800;line-height:1.15}.tot span{font-size:12px;color:var(--mute)}
+.save{font-size:13px;margin-top:8px;color:var(--mute)}.save b{color:var(--vine2)}
+.stops{list-style:none;margin:0;padding:0}
+.stop{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.stop:first-child{border-top:0}
+.sn{width:28px;height:28px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
+.sn.base{background:var(--vine);border-radius:7px}
+.stop .m{font-size:12.5px;color:var(--mute)}
+.mv{display:flex;gap:2px}
+.mv button{width:40px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.mv button:disabled{opacity:.25}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.tools .btn{font-size:13px;min-height:44px;padding:8px}
+</style>
+<section class="view" id="v-route" aria-label="Route">
+ <h1>Today's field visits</h1>
+ <div class="sub">Your driving route to check plots in person. The drone already scans all 63 plots by itself.</div>
+ <div class="seg" id="rMode" style="margin-top:14px" role="group" aria-label="Order of visits"><button data-m="urgent" aria-pressed="true">Urgent first</button><button data-m="short" aria-pressed="false">Shortest</button><button data-m="custom" aria-pressed="false" hidden>Your order</button></div>
+ <div class="tot" id="rTot"></div>
+ <div class="save" id="rSave"></div>
+ <div class="card mapc"><svg id="rmap" role="img" aria-label="Route map: tap plots to add or remove stops"></svg></div>
+ <p class="hint2">Tap a plot on the map to add or remove a stop.</p>
+ <div class="card" style="margin-top:12px"><ul class="stops" id="rList"></ul></div>
+ <div class="tools"><button class="btn s" id="rTop">Top 4</button><button class="btn s" id="rHigh">All high risk</button><button class="btn s" id="rClr">Clear</button></div>
+ <button class="btn p" id="rCopy" style="margin-top:10px">Copy route for WhatsApp</button>
+</section>
+
+<style>
+.hero{background:var(--vine);color:var(--vink);border-radius:18px;padding:18px}
+.hero small{color:#c3d8ca;font-size:13px}
+.hero h2{font-size:22px;margin-top:4px}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.kp div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kp b{display:block;font-size:22px;font-weight:800;line-height:1.15}.kp span{font-size:12.5px;color:var(--mute)}
+.wk{display:flex;align-items:flex-end;gap:3px;height:120px;padding:14px 14px 0}
+.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:2px}
+.wk i{display:block;border-radius:3px 3px 0 0}
+.wkx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:6px 14px 12px}
+.fig{position:relative;height:220px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.ev{list-style:none;margin:0;padding:0 14px 12px;display:grid;gap:8px;font-size:13.5px}
+.ev li{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px}.ev b{color:var(--wine);white-space:nowrap}
+.krow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);font-size:14px}
+.krow:first-child{border-top:0}.krow .t{color:var(--mute);font-size:12.5px}
+.log{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:13.5px}
+</style>
+<section class="view" id="v-season" aria-label="Season">
+ <div class="hero"><small>Season report 2027 · for the co-op board</small><h2>70% of alerts confirmed, found 2.4 days earlier</h2></div>
+ <div class="kp"><div><b class="num">148</b><span>Alerts sent</span></div><div><b class="num">104</b><span>Confirmed in the field</span></div><div><b class="num">2.4 days</b><span>Earlier than normal rounds</span></div><div><b class="num">1,240 km</b><span>Driving saved</span></div></div>
+ <div class="sec"><h2>Alerts per week</h2><small><i class="dot" style="background:var(--vine2)"></i> confirmed</small></div>
+ <div class="card"><div class="wk" id="wk"></div><div class="wkx"><span>Wk 23</span><span>Wk 30</span><span>Wk 38</span></div></div>
+ <div class="sec"><h2 id="cTitle">Crop development</h2><small>canopy vigour</small></div>
+ <div class="card"><div class="chips" id="cChips" style="padding:12px 14px 0"><button data-s="avg" aria-pressed="true">Co-op average</button><button data-s="P-14" aria-pressed="false">P-14 La Hoya</button><button data-s="P-08" aria-pressed="false">P-08 El Cerro</button></div>
+  <div class="fig"><svg id="cSvg" aria-label="Canopy vigour by week"></svg></div><ul class="ev" id="cEv"></ul></div>
+ <div class="sec"><h2>Contract KPIs</h2><small>all met</small></div>
+ <div class="card" id="kpis"></div>
+ <div class="sec"><h2>Drone station</h2><small>P-30 · solar dock</small></div>
+ <div class="card"><div class="kp" style="margin:0;padding:12px;grid-template-columns:repeat(3,minmax(0,1fr))"><div><b class="num">86%</b><span>Battery</span></div><div><b class="num">14:00</b><span>Next flight</span></div><div><b class="num">174 ha</b><span>Scanned today</span></div></div><div id="log"></div></div>
+ <button class="btn p" id="copySum" style="margin-top:14px">Copy summary for the board</button>
+</section>
+
+<style>
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:10;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;justify-content:center;color:var(--mute);text-decoration:none;font-size:12px;font-weight:700;border-radius:12px;position:relative}
+.tabs a[aria-current=page]{color:var(--vine2)}
+.tabs a[aria-current=page] svg{background:var(--leaf);border-radius:14px}
+.tabs svg{width:48px;height:30px;padding:3px 12px}
+.tabs .ct{position:absolute;top:4px;left:calc(50% + 8px);background:var(--wine);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;line-height:18px}
+</style>
+<nav class="tabs" aria-label="Sections">
+ <a href="#today" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg>Today<span class="ct" id="tabCt">4</span></a>
+ <a href="#map" data-v="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Map</a>
+ <a href="#route" data-v="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>Route</a>
+ <a href="#season" data-v="season"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Season</a>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:20;background:var(--bg);overflow-y:auto;display:none;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.sheet.on{display:block;animation:up .25s ease-out}
+@keyframes up{from{transform:translate(-50%,30px);opacity:.3}to{transform:translate(-50%,0);opacity:1}}
+.sh{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;border-bottom:1px solid var(--line)}
+.back{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 10px 0 4px;font-weight:700;color:var(--vine2)}
+.sb{padding:16px}
+.sb .meta{font-size:13px;color:var(--mute)}
+.sb h2{font-size:24px;margin:4px 0 12px}.sb .sec h2{font-size:18px;margin:0}
+.scan{border-radius:14px;overflow:hidden;background:#1f5a3a}.scan svg{display:block;width:100%;height:auto}
+.cap{font-size:13.5px;margin:8px 2px 0;color:var(--mute)}.cap b{color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.facts div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--mute)}
+.facts b{display:block;color:var(--ink);font-size:16px}
+.why{background:var(--leaf);border-radius:12px;padding:12px;margin-top:12px;font-size:14px}
+.fc{display:flex;gap:6px;align-items:flex-end;height:92px;padding:12px 12px 0}
+.fc div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11.5px;color:var(--mute);gap:3px}
+.fc i{display:block;width:100%;background:var(--wine);border-radius:4px 4px 0 0;opacity:.85}
+.fc b{color:var(--ink);font-size:11.5px}
+.wxr{display:flex;gap:6px;padding:12px;overflow-x:auto}
+.wxr div{flex:1 0 58px;border-radius:10px;padding:8px;text-align:center;font-size:12px}
+.wxr b{display:block;font-size:13px}
+.win{font-size:13.5px;padding:0 12px 12px}
+.steps{list-style:none;margin:0;padding:0}
+.steps label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer;min-height:48px}
+.steps li:first-child label{border-top:0}
+.steps input{width:22px;height:22px;accent-color:var(--vine2);flex:none;margin:1px 0 0}
+.steps input:checked+span{text-decoration:line-through;color:var(--mute)}
+.ab{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);z-index:21;display:none;grid-template-columns:1fr 1.3fr;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.ab.on{display:grid}
+</style>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+ <div class="sh"><button class="back" id="dBack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button></div>
+ <div class="sb">
+  <div class="meta" id="dMeta"></div>
+  <h2 id="dTitle"></h2>
+  <div class="seg" id="segView" role="group" aria-label="Camera"><button data-m="ms" aria-pressed="true">Multispectral</button><button data-m="rgb" aria-pressed="false">Normal camera</button></div>
+  <div class="scan" style="margin-top:8px"><svg id="scanSvg" viewBox="0 0 480 300" role="img" aria-label="Drone scan of the plot"></svg></div>
+  <div class="seg" id="segDay" style="margin-top:8px" role="group" aria-label="Day"><button data-d="0" aria-pressed="false">Monday</button><button data-d="1" aria-pressed="false">Tuesday</button><button data-d="2" aria-pressed="true">Today</button></div>
+  <p class="cap" id="dCap"></p>
+  <div class="facts" id="dFacts"></div>
+  <div class="why" id="dWhy"></div>
+  <div id="dDiag"></div>
+  <div class="sec"><h2>Next steps in the field</h2></div>
+  <div class="card"><ul class="steps" id="dSteps"></ul></div>
+  <button class="btn s" id="bMsg" style="margin-top:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12z"/></svg>Copy message to the member</button>
+ </div>
+</section>
+<div class="ab" id="ab"><button class="btn s" id="bNo">Not a problem</button><button class="btn p" id="bOk">Confirm problem</button></div>
+
+<style>
+.onb{position:fixed;inset:0;z-index:40;background:var(--vine);color:var(--vink);display:none;flex-direction:column;left:50%;transform:translateX(-50%);width:min(480px,100%)}
+.onb.on{display:flex}
+.slides{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slides::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:calc(30px + env(safe-area-inset-top)) 28px 20px;gap:18px}
+.sl svg{width:100%;max-width:300px;height:auto;align-self:center}
+.sl h2{font-size:28px;color:#fff}
+.sl p{margin:0;color:#c9dccf;font-size:16px}
+.ob{padding:12px 24px calc(20px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
+.pg{display:flex;gap:6px;flex:1}.pg i{width:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);transition:width .2s}.pg i.on{width:22px;background:#fff}
+.ob .skip{color:#c9dccf;font-weight:700;min-height:48px;padding:0 10px}
+.ob .nx{background:#fff;color:var(--vine);border-radius:12px;min-height:48px;padding:0 22px;font-weight:800}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,20px);width:min(448px,calc(100% - 32px));z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 8px 12px 16px;display:flex;align-items:center;gap:10px;font-size:14px;opacity:0;pointer-events:none;transition:.2s}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{margin-left:auto;color:light-dark(#f2b4cd,#9b2d5a);font-weight:800;min-height:40px;padding:0 10px}
+</style>
+<div class="onb" id="onb" role="dialog" aria-modal="true" aria-label="How GeoFly works">
+ <div class="slides" id="slides">
+  <div class="sl"><svg viewBox="0 0 300 190" aria-hidden="true"><rect x="0" y="130" width="300" height="60" rx="10" fill="#2d6a50"/><g stroke="#3f9a62" stroke-width="7" stroke-linecap="round"><path d="M20 150h260M20 168h260M20 184h260"/></g><rect x="40" y="104" width="54" height="30" rx="5" fill="#eef5f0"/><rect x="44" y="96" width="46" height="10" rx="2" fill="#e9a531"/><g transform="translate(190 52)"><rect x="-22" y="-5" width="44" height="12" rx="6" fill="#eef5f0"/><path d="M-36 -8h22M14 -8h22" stroke="#eef5f0" stroke-width="4" stroke-linecap="round"/><circle cy="10" r="5" fill="#9b2d5a"/></g><path d="M178 70l-40 66M202 70l40 66" stroke="#eef5f0" stroke-opacity=".35" stroke-width="2" stroke-dasharray="5 5"/></svg><h2>A drone scans every vine from its solar station</h2><p>It takes off by itself, flies over all member plots and spots stress days before you can see it on the leaves.</p></div>
+  <div class="sl"><svg viewBox="0 0 300 190" aria-hidden="true"><g font-family="inherit" font-weight="800"><rect x="30" y="10" width="240" height="46" rx="12" fill="#eef5f0"/><circle cx="56" cy="33" r="13" fill="#1f4d3a"/><text x="56" y="38" text-anchor="middle" font-size="14" fill="#eef5f0">1</text><rect x="80" y="24" width="110" height="9" rx="4" fill="#1f4d3a"/><rect x="80" y="38" width="70" height="7" rx="3" fill="#a3b3a8"/><text x="250" y="40" text-anchor="end" font-size="20" fill="#e2542f">91</text><rect x="30" y="68" width="240" height="46" rx="12" fill="#eef5f0" opacity=".85"/><circle cx="56" cy="91" r="13" fill="#1f4d3a"/><text x="56" y="96" text-anchor="middle" font-size="14" fill="#eef5f0">2</text><rect x="80" y="82" width="90" height="9" rx="4" fill="#1f4d3a"/><rect x="80" y="96" width="60" height="7" rx="3" fill="#a3b3a8"/><text x="250" y="98" text-anchor="end" font-size="20" fill="#e2542f">84</text><rect x="30" y="126" width="240" height="46" rx="12" fill="#eef5f0" opacity=".65"/><circle cx="56" cy="149" r="13" fill="#1f4d3a"/><text x="56" y="154" text-anchor="middle" font-size="14" fill="#eef5f0">3</text><rect x="80" y="140" width="100" height="9" rx="4" fill="#1f4d3a"/><rect x="80" y="154" width="50" height="7" rx="3" fill="#a3b3a8"/><text x="250" y="156" text-anchor="end" font-size="20" fill="#e9a531">76</text></g></svg><h2>Every morning: the plots to visit first</h2><p>No more driving 2–3 hours to check 140 farms. Open a plot to see where the problem is and why it is ranked there.</p></div>
+  <div class="sl"><svg viewBox="0 0 300 190" aria-hidden="true"><rect x="20" y="40" width="120" height="56" rx="14" fill="#eef5f0" opacity=".9"/><text x="80" y="74" text-anchor="middle" font-size="15" font-weight="800" fill="#1f4d3a">Not a problem</text><rect x="160" y="40" width="120" height="56" rx="14" fill="#9b2d5a"/><text x="220" y="74" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">Confirm</text><path d="M60 130c40 40 140 40 180 0" fill="none" stroke="#eef5f0" stroke-width="3" stroke-dasharray="6 6"/><path d="M232 122l10 8-12 4" fill="none" stroke="#eef5f0" stroke-width="3" stroke-linecap="round"/><text x="150" y="182" text-anchor="middle" font-size="14" fill="#c9dccf">the ranking learns from you</text></svg><h2>Confirm or reject, and GeoFly learns</h2><p>Each answer makes tomorrow's list sharper. Then plan your driving route and send the member a message in one tap.</p></div>
+ </div>
+ <div class="ob"><div class="pg" id="pg"><i class="on"></i><i></i><i></i></div><button class="skip" id="oSkip">Skip</button><button class="nx" id="oNext">Next</button></div>
+</div>
+<div class="toast" id="toast" role="status"><span id="tTxt"></span><button id="tUndo" hidden>Undo</button></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const PRI=[
+ {id:"P-14",name:"La Hoya",member:"Hnos. Martín",ha:6.2,v:"Verdejo",r:91,issue:"Downy mildew suspected",why:"Stress patch over 3 rows that grew about 40% since Monday. Humid nights and 21 °C favour downy mildew.",scan:"06:40"},
+ {id:"P-27",name:"Camino Real",member:"A. Rodríguez",ha:4.8,v:"Tempranillo",r:84,issue:"Downy mildew suspected",why:"Two new patches near the lower edge where water collects after rain.",scan:"06:40"},
+ {id:"P-08",name:"El Cerro",member:"M. Sanz",ha:9.1,v:"Verdejo",r:76,issue:"Water stress",why:"Low canopy vigour along the slope edge for three scans in a row; check the drip line.",scan:"yesterday 18:10"},
+ {id:"P-33",name:"Valdelosa",member:"C. Herrero",ha:3.5,v:"Verdejo",r:71,issue:"Powdery mildew suspected",why:"Small scattered spots in the dense middle rows; risk rises with the warm afternoons.",scan:"06:40"},
+ {id:"P-19",name:"Los Pinos",member:"J. Alonso",ha:7.4,v:"Tempranillo",r:58,issue:"Water stress",why:"Vigour slightly below the plot's own average; no spread since yesterday.",scan:"yesterday 18:10"},
+ {id:"P-41",name:"Fuente Vieja",member:"L. Gómez",ha:5.0,v:"Verdejo",r:52,issue:"Uneven vigour",why:"A strip with lower vigour that matches an irrigation sector; may be a blocked emitter.",scan:"yesterday 18:10"},
+ {id:"P-05",name:"Carrascal",member:"R. Pérez",ha:8.3,v:"Sauvignon blanc",r:44,issue:"Early stress signal",why:"Faint signal in one corner only. Monitor; no visit needed today.",scan:"06:40"},
+ {id:"P-22",name:"La Vega",member:"E. Díez",ha:2.9,v:"Tempranillo",r:38,issue:"Monitor",why:"Slight change compared with last week, within the normal range.",scan:"yesterday 18:10"}];
+const PROF={
+ "Downy mildew suspected":{share:.06,grow:.18,loss:.6,act:"Act today",steps:["Walk rows {rows}, where the patch is marked on the scan","Look for yellow oil spots on top of the leaves and white down underneath","If confirmed: treat the patch plus one buffer row each side within 48 h","Send the member the plot sheet and the treatment window"]},
+ "Powdery mildew suspected":{share:.03,grow:.10,loss:.4,act:"Act today",steps:["Check the dense middle rows {rows}","Look for grey-white powder on leaves and young bunches","If confirmed: treat in the next dry window and open up the canopy","GeoFly re-scans the plot automatically in 2 days"]},
+ "Water stress":{share:.08,grow:.04,loss:.25,act:"Within 48 h",steps:["Check the drip line along rows {rows}","Look for afternoon wilting and blocked emitters","Flush or repair the sector; ask the member to check the pump schedule","GeoFly compares the next scans to confirm recovery"]},
+ "Uneven vigour":{share:.05,grow:.03,loss:.15,act:"This week",steps:["Compare rows {rows} with the rest of the irrigation sector","Check emitters and pressure at the end of the line","Note the finding; GeoFly tracks the strip over the next scans"]},
+ "Early stress signal":{share:.02,grow:.03,loss:.15,act:"Monitor",steps:["No visit needed today","GeoFly re-scans in 1–2 days and moves it up the list if it grows"]},
+ "Monitor":{share:.01,grow:.02,loss:.1,act:"Monitor",steps:["No visit needed today","GeoFly keeps watching; alert only if it changes"]}};
+const HARV=4650;// € per ha harvest value (Rueda cost study, Step 16)
+const WX=[["Thu","High","21°, humid"],["Fri","High","22°, 1 mm"],["Sat","Med","24°"],["Sun","Low","26°, dry"],["Mon","Low","27°, dry"]];
+const wxc={High:"var(--winebg)",Med:"color-mix(in srgb,var(--me) 22%,var(--card))",Low:"var(--leaf)"};
+const st={};PRI.forEach(p=>st[p.id]=null);
+const col=r=>r>=70?"var(--hi)":r>=45?"var(--me)":"var(--lo)";
+const lvl=r=>r>=70?"High":r>=45?"Medium":"Low";
+const pri=id=>PRI.find(p=>p.id===id);
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12);}catch(e){}};
+
+// parcel map (simulated)
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const NC=9,NR=7,X0=22,Y0=18,CW=62,RH=55;
+const P=[];for(let i=0;i<=NC;i++){P[i]=[];for(let j=0;j<=NR;j++){const e=i===0||i===NC||j===0||j===NR;P[i][j]=[X0+i*CW+(e?0:(rnd()-.5)*20),Y0+j*RH+(e?0:(rnd()-.5)*16)];}}
+const plots=[];
+for(let j=0;j<NR;j++)for(let i=0;i<NC;i++){const k=j*NC+i,pts=[P[i][j],P[i+1][j],P[i+1][j+1],P[i][j+1]];
+ plots.push({id:"P-"+String(k+1).padStart(2,"0"),pts,cx:pts.reduce((a,q)=>a+q[0],0)/4,cy:pts.reduce((a,q)=>a+q[1],0)/4,r:Math.round(4+rnd()*32),ha:(3+rnd()*6).toFixed(1),age:(0.3+rnd()*2.4).toFixed(1),rank:0});}
+PRI.forEach((p,n)=>{const pl=plots.find(q=>q.id===p.id);pl.r=p.r;pl.ha=p.ha.toFixed(1);pl.rank=n+1;pl.top=true;pl.name=p.name;pl.issue=p.issue;});
+const byId=id=>plots.find(q=>q.id===id);
+const station=byId("P-30");
+const dkm=(a,b)=>Math.hypot(a.cx-b.cx,a.cy-b.cy)*16*1.35/1000;
+PRI.forEach(p=>{p.km=Math.round(dkm(station,byId(p.id))*10)/10;});
+const pathKm=(ids,start,closed)=>{let t=0,prev=start;ids.forEach(id=>{const q=byId(id);t+=dkm(prev,q);prev=q;});return t+(closed&&ids.length?dkm(prev,station):0);};
+function bestPath(ids,start,closed){if(ids.length<2)return ids.slice();let left=ids.slice(),cur=start,out=[];
+ while(left.length){left.sort((a,b)=>dkm(cur,byId(a))-dkm(cur,byId(b)));const n=left.shift();out.push(n);cur=byId(n);}
+ let better=true;while(better){better=false;for(let i=0;i<out.length-1;i++)for(let j=i+1;j<out.length;j++){const c=out.slice(0,i).concat(out.slice(i,j+1).reverse(),out.slice(j+1));if(pathKm(c,start,closed)<pathKm(out,start,closed)-1e-9){out=c;better=true;}}}
+ return out;}
+function urgentFirst(ids){const hi=ids.filter(id=>byId(id).r>=70),rest=ids.filter(id=>byId(id).r<70);
+ if(!hi.length||!rest.length)return bestPath(ids,station,true);const a=bestPath(hi,station,false);return a.concat(bestPath(rest,byId(a[a.length-1]),true));}
+let rmode="urgent",route=[],filt="all",mapSel=null;
+const orderBy=ids=>rmode==="short"?bestPath(ids,station,true):urgentFirst(ids);
+const fill=r=>r>=70?"var(--hi)":r>=45?"var(--me)":r>=25?"light-dark(#c3d8c2,#3a5243)":"light-dark(#e3ece1,#26352c)";
+function mapSVG(svg,isRoute){
+ svg.setAttribute("viewBox",`${X0-6} ${Y0-6} ${NC*CW+12} ${NR*RH+12}`);
+ let h="";
+ plots.forEach(pl=>{const dim=!isRoute&&filt==="att"&&pl.r<45,on=isRoute?route.includes(pl.id):mapSel===pl.id;
+  h+=`<polygon class="pl" points="${pl.pts.map(q=>q.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="${fill(pl.r)}" opacity="${dim?.25:1}" data-pid="${pl.id}" style="cursor:pointer"${on?' stroke="var(--wine)" stroke-width="4"':""}/>`;});
+ if(isRoute&&route.length){h+=`<polyline points="${[station,...route.map(byId),station].map(q=>q.cx.toFixed(0)+","+q.cy.toFixed(0)).join(" ")}" fill="none" stroke="var(--wine)" stroke-width="4" stroke-dasharray="10 7" stroke-linejoin="round" pointer-events="none"/>`;
+  route.forEach((id,n)=>{const q=byId(id);h+=`<circle cx="${q.cx.toFixed(0)}" cy="${q.cy.toFixed(0)}" r="16" fill="var(--wine)" stroke="var(--card)" stroke-width="3" pointer-events="none"/><text x="${q.cx.toFixed(0)}" y="${(q.cy+6).toFixed(0)}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" pointer-events="none">${n+1}</text>`;});}
+ if(!isRoute)plots.filter(p=>p.rank&&p.rank<=4).forEach(q=>{h+=`<circle cx="${q.cx.toFixed(0)}" cy="${q.cy.toFixed(0)}" r="16" fill="var(--ink)" stroke="var(--card)" stroke-width="3" pointer-events="none"/><text x="${q.cx.toFixed(0)}" y="${(q.cy+6).toFixed(0)}" text-anchor="middle" font-size="17" font-weight="800" fill="var(--card)" pointer-events="none">${q.rank}</text>`;});
+ h+=`<rect x="${(station.cx-13).toFixed(0)}" y="${(station.cy-13).toFixed(0)}" width="26" height="26" rx="6" fill="var(--vine)" stroke="var(--card)" stroke-width="3" pointer-events="none"/><circle cx="${station.cx.toFixed(0)}" cy="${station.cy.toFixed(0)}" r="4" fill="#fff" pointer-events="none"/>`;
+ svg.innerHTML=h;}
+
+// list
+function card(p){const s=st[p.id],f=PROF[p.issue]||PROF.Monitor;
+ const right=s===true?'<span class="st ok">Confirmed</span>':s===false?'<span class="st no">Not a problem</span>':`<span class="sc"><b class="num" style="color:${col(p.r)}">${p.r}</b><span>risk</span></span>`;
+ return `<li><button class="card pc${s!==null?" done":""}" data-open="${p.id}" aria-label="${p.id} ${p.name}, ${p.issue}, risk ${p.r}"><span class="rk">${PRI.indexOf(p)+1}</span><span><span class="n">${p.name} · ${p.id}</span><br><span class="badge"><i class="dot" style="background:${col(p.r)}"></i>${p.issue}</span><br><span class="m">${f.act} · ${p.member} · ${p.km} km</span></span>${right}</button></li>`;}
+function drawList(){
+ $("#lHigh").innerHTML=PRI.filter(p=>p.r>=70).map(card).join("");
+ $("#lRest").innerHTML=PRI.filter(p=>p.r<70).map(card).join("");
+ const open=PRI.filter(p=>st[p.id]===null),hiOpen=open.filter(p=>p.r>=70).length,done=PRI.length-open.length;
+ $("#pTxt").textContent=`${done} of ${PRI.length}`;$("#pBar").style.width=(done/PRI.length*100)+"%";
+ $("#gsub").textContent=hiOpen?`${hiOpen} plot${hiOpen>1?"s":""} need${hiOpen>1?"":"s"} you first · scanned 06:40`:"All urgent plots checked. Nice work.";
+ $("#tabCt").textContent=hiOpen;$("#tabCt").hidden=!hiOpen;}
+const hr=new Date().getHours();$("#greet").textContent=(hr<12?"Good morning":hr<19?"Good afternoon":"Good evening")+", Javier";
+
+// map tab
+function drawMap(){mapSVG($("#map"),false);
+ const i=$("#info");if(!mapSel){i.classList.remove("on");return;}
+ const pl=byId(mapSel),p=pri(mapSel),inR=route.includes(mapSel);
+ i.innerHTML=`<div class="r"><div><b style="font-size:16px">${pl.id}${p?" · "+p.name:""}</b><br><span class="badge"><i class="dot" style="background:${pl.id===station.id?"var(--vine)":col(pl.r)}"></i>${pl.id===station.id?"Drone station":p?p.issue:lvl(pl.r)+" risk"}</span></div><span class="sc"><b class="num" style="color:${col(pl.r)}">${pl.r}</b><span>risk</span></span></div>
+ <div style="font-size:13px;color:var(--mute);margin-top:6px">${pl.ha} ha · scanned ${p||pl.id===station.id?"today":pl.age+" days ago"}${p?" · "+p.member:""}</div>
+ <div class="acts">${p?`<button class="btn p" data-open="${p.id}">Open scan</button>`:""}<button class="btn s" id="iRoute">${inR?"Remove stop":"Add stop"}</button></div>`;
+ i.classList.add("on");}
+$("#map").addEventListener("click",e=>{const t=e.target.closest("[data-pid]");if(!t)return;mapSel=mapSel===t.dataset.pid?null:t.dataset.pid;buzz();drawMap();});
+$("#chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;filt=b.dataset.f;$$("#chips button").forEach(x=>x.setAttribute("aria-pressed",x===b));drawMap();};
+$("#info").addEventListener("click",e=>{if(e.target.closest("#iRoute")){toggleStop(mapSel);toast(route.includes(mapSel)?`${mapSel} added to today's route`:`${mapSel} removed from the route`);drawMap();}});
+
+// route tab
+function setMode(m){rmode=m;$$("#rMode button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.m===m);if(b.dataset.m==="custom")b.hidden=m!=="custom";});}
+function setRoute(r){route=r.filter((id,i,a)=>a.indexOf(id)===i&&byId(id)&&id!==station.id);drawRoute();}
+function toggleStop(id){if(id===station.id)return;const r=route.includes(id)?route.filter(x=>x!==id):route.concat(id);setRoute(rmode==="custom"?r:orderBy(r));}
+const ic={up:'<path d="M6 15l6-6 6 6"/>',dn:'<path d="M6 9l6 6 6-6"/>',rm:'<path d="M6 6l12 12M18 6L6 18"/>'};
+const icon=k=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic[k]}</svg>`;
+function drawRoute(){
+ const km=pathKm(route,station,true),opt=pathKm(bestPath(route,station,true),station,true),mins=Math.round(km/35*60+route.length*15);
+ $("#rTot").innerHTML=`<div><b class="num">${route.length}</b><span>stops</span></div><div><b class="num">${km.toFixed(1)} km</b><span>by car</span></div><div><b class="num">${Math.floor(mins/60)}:${String(mins%60).padStart(2,"0")} h</b><span>with stops</span></div>`;
+ $("#rSave").innerHTML=!route.length?"Add stops on the map or tap Top 4.":opt<km-0.05?`${rmode==="urgent"?"Urgent first":"Your order"} adds <b class="num" style="color:var(--wine)">+${(km-opt).toFixed(1)} km</b> to the shortest loop.`:"<b>✓ Shortest possible loop</b>";
+ let prev=station;const rows=[`<li class="stop"><span class="sn base">⌂</span><span><b>Start: co-op winery</b><br><span class="m">drone station P-30</span></span><span></span></li>`];
+ route.forEach((id,n)=>{const q=byId(id),p=pri(id),d=dkm(prev,q);prev=q;
+  rows.push(`<li class="stop"><span class="sn">${n+1}</span><span><b>${id}${p?" · "+p.name:""}</b><br><span class="m"><i class="dot" style="background:${col(q.r)};width:8px;height:8px"></i> ${p?p.issue:"risk "+q.r} · +${d.toFixed(1)} km</span></span><span class="mv"><button data-a="up" data-i="${n}" ${n?"":"disabled"} aria-label="Move ${id} up">${icon("up")}</button><button data-a="dn" data-i="${n}" ${n<route.length-1?"":"disabled"} aria-label="Move ${id} down">${icon("dn")}</button><button data-a="rm" data-i="${n}" aria-label="Remove ${id}">${icon("rm")}</button></span></li>`);});
+ if(route.length)rows.push(`<li class="stop"><span class="sn base">⌂</span><span><b>Back to the winery</b><br><span class="m">+${dkm(prev,station).toFixed(1)} km</span></span><span></span></li>`);
+ $("#rList").innerHTML=rows.join("");mapSVG($("#rmap"),true);}
+$("#rmap").addEventListener("click",e=>{const t=e.target.closest("[data-pid]");if(!t)return;buzz();toggleStop(t.dataset.pid);});
+$("#rMode").onclick=e=>{const b=e.target.closest("button");if(!b||b.dataset.m==="custom")return;setMode(b.dataset.m);setRoute(orderBy(route));};
+const TOP4=PRI.slice(0,4).map(p=>p.id);
+$("#rTop").onclick=()=>{if(rmode==="custom")setMode("urgent");setRoute(orderBy(TOP4));};
+$("#rHigh").onclick=()=>{const r=route.concat(plots.filter(q=>q.r>=70).map(q=>q.id));setRoute(rmode==="custom"?r:orderBy(r));};
+$("#rClr").onclick=()=>{const old=route.slice();setRoute([]);toast("Route cleared",()=>setRoute(old));};
+$("#rList").onclick=e=>{const b=e.target.closest("button[data-a]");if(!b)return;const i=+b.dataset.i,r=route.slice();
+ if(b.dataset.a==="up")[r[i-1],r[i]]=[r[i],r[i-1]];else if(b.dataset.a==="dn")[r[i+1],r[i]]=[r[i],r[i+1]];else{const gone=r.splice(i,1)[0],old=route.slice();setRoute(r);toast(`${gone} removed`,()=>setRoute(old));return;}
+ setMode("custom");setRoute(r);};
+function copy(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg)).catch(()=>toast("Copying is not allowed here"));}
+$("#rCopy").onclick=()=>{if(!route.length){toast("Add stops first");return;}copy("Field visits today: winery → "+route.map(id=>id+(pri(id)?" "+pri(id).name:"")).join(" → ")+` → winery (${pathKm(route,station,true).toFixed(1)} km)`,"Route copied: paste it into WhatsApp");};
+$("#toRoute").onclick=()=>{setMode("urgent");setRoute(orderBy(PRI.filter(p=>p.r>=70&&st[p.id]===null).map(p=>p.id)));location.hash="route";};
+
+// plot detail
+let sel=null,mode="ms",day=2;
+function drawScan(p){
+ let s2=p.r*31+3;const r2=()=>(s2=s2*16807%2147483647)/2147483647;
+ const grow=[.45,.7,1][day],ms=mode==="ms",sev=p.r/100,bg=ms?"#2f7d4f":"#6f8f4a";
+ let h=`<defs><radialGradient id="hot"><stop offset="0" stop-color="${ms?"#e2542f":"#8a7a3a"}" stop-opacity="${ms?.95:.85}"/><stop offset=".55" stop-color="${ms?"#e9a531":"#9b8a48"}" stop-opacity="${ms?.75:.45}"/><stop offset="1" stop-color="${ms?"#e9a531":"#9b8a48"}" stop-opacity="0"/></radialGradient><linearGradient id="lg"><stop offset="0" stop-color="#3f9a62"/><stop offset=".5" stop-color="#e9a531"/><stop offset="1" stop-color="#e2542f"/></linearGradient></defs><rect width="480" height="300" fill="${ms?"#1f5a3a":"#7a6a4c"}"/>`;
+ for(let y=14;y<300;y+=24){let d=`M0 ${y}`;for(let x=0;x<=480;x+=40)d+=` L${x} ${(y+Math.sin(x/90+y)*2).toFixed(1)}`;h+=`<path d="${d}" stroke="${bg}" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+  for(let x=10;x<480;x+=26+r2()*10)h+=`<circle cx="${x.toFixed(0)}" cy="${(y+(r2()-.5)*4).toFixed(0)}" r="${(5+r2()*3).toFixed(1)}" fill="${ms?"#3f9a62":"#86a55a"}" opacity=".9"/>`;}
+ const vis=day===2||p.r<60,cs=[[190,120],[340,190],[110,215]].slice(0,p.r>=70?3:p.r>=45?2:1);
+ if(ms||vis)cs.forEach(([cx,cy],i)=>{const rr=(45+sev*55)*grow*(ms?1:.55)*(i?.7:1);h+=`<ellipse cx="${cx}" cy="${cy}" rx="${rr.toFixed(0)}" ry="${(rr*.7).toFixed(0)}" fill="url(#hot)"/>`;});
+ if(ms&&p.r>=45){const [cx,cy]=cs[0],rr=(45+sev*55)*grow;h+=`<ellipse cx="${cx}" cy="${cy}" rx="${(rr+8).toFixed(0)}" ry="${(rr*.7+8).toFixed(0)}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 6"/>`;}
+ h+=`<g transform="translate(360 276)"><rect x="-8" y="-18" width="122" height="30" rx="7" fill="rgba(0,0,0,.5)"/><path d="M2 0h60M2 -5v10M62 -5v10" stroke="#fff" stroke-width="2.5"/><text x="70" y="6" font-size="16" fill="#fff" font-weight="700">10 m</text></g>`;
+ if(ms)h+=`<g transform="translate(12 276)"><rect x="-4" y="-18" width="176" height="30" rx="7" fill="rgba(0,0,0,.5)"/><rect x="4" y="-7" width="90" height="10" rx="5" fill="url(#lg)"/><text x="102" y="5" font-size="16" fill="#fff" font-weight="700">stress</text></g>`;
+ $("#scanSvg").innerHTML=h;
+ const dn=["Monday","Tuesday","Today"][day];
+ $("#dCap").innerHTML=ms?`<b>Multispectral, ${dn.toLowerCase()}:</b> ${day===0?"first stress signal, nothing visible on the leaves yet.":day===1?"the patch is growing, still invisible to the eye.":"orange = plants under stress. White ring = where to walk."}`:`<b>Normal camera, ${dn.toLowerCase()}:</b> ${vis?"spots are now visible on the leaves.":"nothing visible yet. This is all you would see from the road."}`;
+ $$("#segView button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===mode));$$("#segDay button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.d===day));}
+function diag(p){const f=PROF[p.issue]||PROF.Monitor,area=p.ha*f.share*(p.r/90),r0=8+p.r%9;
+ return {f,area,pct:area/p.ha*100,conf:Math.round(50+p.r*.35),rows:`${r0}–${r0+6}`,risk:area*HARV*f.loss,fc:[0,1,2,3,4,5].map(d=>area*(1+f.grow)**d)};}
+const eur=v=>"€"+(Math.round(v/10)*10).toLocaleString("en-US");
+let lastFocus=null,pushed=false;
+function openPlot(id,push=true){const p=pri(id);if(!p)return;sel=id;mode="ms";day=2;lastFocus=document.activeElement;
+ $("#dMeta").textContent=`${p.id} · ${p.member} · scanned ${p.scan}`;$("#dTitle").textContent=`${p.name}: ${p.issue}`;
+ $("#dFacts").innerHTML=[["Risk score",`<span style="color:${col(p.r)}">${p.r} · ${lvl(p.r)}</span>`],["Area",p.ha+" ha"],["Variety",p.v],["From the winery",p.km+" km"]].map(([a,b])=>`<div>${a}<b class="num">${b}</b></div>`).join("");
+ $("#dWhy").innerHTML=`<b>Why it is #${PRI.indexOf(p)+1} today:</b> ${p.why}`;
+ const D=diag(p),mx=D.fc[5];
+ $("#dDiag").innerHTML=`<div class="sec"><h2>Diagnosis</h2><small>estimate</small></div>
+  <div class="facts" style="margin-top:0"><div>Affected area<b class="num">${D.area.toFixed(2)} ha</b>${D.pct.toFixed(0)}% · rows ${D.rows}</div><div>Spread since Monday<b class="num">+${Math.round(((1+D.f.grow)**2-1)*100)}%</b></div><div>Detection confidence<b class="num">${D.conf}%</b></div><div style="background:var(--winebg)">Harvest value at risk<b class="num" style="color:var(--wine)">${eur(D.risk)}</b></div></div>
+  <div class="card" style="margin-top:10px"><div style="padding:12px 12px 0;font-weight:700">If not treated <span style="font-weight:400;color:var(--mute);font-size:13px">· affected ha</span></div><div class="fc">${D.fc.map((v,i)=>`<div><b class="num">${v.toFixed(2)}</b><i style="height:${(v/mx*60).toFixed(0)}%"></i>${i?"+"+i+"d":"Now"}</div>`).join("")}</div><div class="win" style="padding-top:8px">In 5 days: <b style="color:var(--wine)">${eur(D.fc[5]*HARV*D.f.loss)}</b> at risk</div></div>
+  <div class="card" style="margin-top:10px"><div style="padding:12px 12px 0;font-weight:700">Disease weather <span style="font-weight:400;color:var(--mute);font-size:13px">· next 5 days</span></div><div class="wxr">${WX.map(([d,l,t])=>`<div style="background:${wxc[l]}"><b>${d}</b>${l}<br><span style="color:var(--mute)">${t}</span></div>`).join("")}</div><div class="win">${/mildew/.test(p.issue)?"Best treatment window: <b>Thu 07:00–11:00</b>, dry, wind 9 km/h":"No weather constraint for this check"}</div></div>`;
+ $("#dSteps").innerHTML=D.f.steps.map((t,i)=>`<li><label><input type="checkbox"><span>${t.replace("{rows}",D.rows)}</span></label></li>`).join("");
+ drawScan(p);$("#sheet").classList.add("on");$("#ab").classList.add("on");$("#sheet").scrollTop=0;document.body.style.overflow="hidden";
+ if(push&&location.hash!=="#plot-"+id.toLowerCase()){history.pushState(null,"","#plot-"+id.toLowerCase());pushed=true;}
+ $("#dBack").focus();}
+function closePlot(){$("#sheet").classList.remove("on");$("#ab").classList.remove("on");document.body.style.overflow="";sel=null;try{lastFocus&&lastFocus.focus();}catch(e){}}
+$("#dBack").onclick=()=>{if(/^#plot-/.test(location.hash)){if(pushed){pushed=false;history.back();}else{history.replaceState(null,"","#today");show();}}else closePlot();};
+$("#segView").onclick=e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;drawScan(pri(sel));};
+$("#segDay").onclick=e=>{const b=e.target.closest("button");if(!b)return;day=+b.dataset.d;drawScan(pri(sel));};
+function answer(v){if(!sel)return;const id=sel,prev=st[id];st[id]=v;buzz();$("#dBack").click();drawList();
+ toast(v?`${id} confirmed. Added to the plot history.`:`${id}: not a problem. The ranking learns from this.`,()=>{st[id]=prev;drawList();});}
+$("#bOk").onclick=()=>answer(true);$("#bNo").onclick=()=>answer(false);
+$("#bMsg").onclick=()=>{const p=pri(sel);if(!p)return;const D=diag(p);copy(`Hola ${p.member}: GeoFly flagged your plot ${p.id} ${p.name} (${p.issue.toLowerCase()}, rows ${D.rows}, about ${D.area.toFixed(2)} ha). I will check it today.${/mildew/.test(p.issue)?" If confirmed, best treatment window: Thursday 07:00–11:00.":""} – Javier`,"Message copied: paste it into WhatsApp");};
+document.addEventListener("click",e=>{const t=e.target.closest("[data-open]");if(t)openPlot(t.dataset.open);});
+
+// season
+const W=[[5,3],[7,5],[9,6],[12,9],[14,10],[13,9],[11,8],[10,7],[12,9],[9,6],[8,6],[10,7],[7,5],[8,6],[7,4],[6,4]];
+const wmx=Math.max(...W.map(w=>w[0]));
+$("#wk").innerHTML=W.map((w,i)=>`<div title="Week ${23+i}: ${w[0]} alerts, ${w[1]} confirmed"><i style="height:${((w[0]-w[1])/wmx*100).toFixed(0)}%;background:var(--line)"></i><i style="height:${(w[1]/wmx*100).toFixed(0)}%;background:var(--vine2);border-radius:0"></i></div>`).join("");
+const KP=[["Alerts confirmed as real","≥ 60%","70%"],["Found before normal rounds","≥ 2 days","2.4 days"],["Advisor uses the list","≥ 4 days/wk","4.6 days"],["Wasted drives cut","≥ 30%","−34%"]];
+$("#kpis").innerHTML=KP.map(k=>`<div class="krow"><span>${k[0]}<br><span class="t">target ${k[1]}</span></span><b class="num">${k[2]}</b><span class="st ok">Met</span></div>`).join("");
+$("#log").innerHTML=[["06:40","North block, rows 1–40","Done"],["09:10","South block","Done"],["11:30","East slopes","Done"],["14:00","Re-scan P-14, P-27 (high risk)","Planned"]].map(r=>`<div class="log"><span class="num">${r[0]}</span><span>${r[1]}</span><span class="st ${r[2]==="Done"?"ok":"no"}">${r[2]}</span></div>`).join("");
+const WK=[23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38];
+const SER={avg:{name:"Co-op average",d:[.52,.56,.60,.64,.67,.70,.72,.74,.74,.73,.71,.69,.67,.65,.63,.61],ev:[[27,"Peak of alerts: 14 in one week"],[30,"Canopy at full size"],[33,"Veraison: vigour falls as expected"],[38,"Harvest; report sent to the board"]]},
+ "P-14":{name:"P-14 La Hoya",d:[.54,.58,.62,.63,.58,.55,.60,.68,.73,.72,.71,.69,.67,.65,.63,.60],ev:[[26,"Stress seen in multispectral only"],[27,"Mildew confirmed; targeted treatment"],[28,"Patch contained to 3 rows"],[31,"Back to the co-op average"]]},
+ "P-08":{name:"P-08 El Cerro",d:[.50,.54,.58,.61,.63,.64,.62,.58,.57,.59,.61,.61,.60,.58,.57,.55],ev:[[29,"Vigour drops along the slope edge"],[30,"Blocked drip line found"],[31,"Drip line repaired"],[33,"Vigour back above 0.6"]]}};
+let cs="avg";const cSvg=$("#cSvg");
+function drawCrop(){const S=SER[cs],Wd=cSvg.clientWidth,H=cSvg.clientHeight;if(!Wd)return;
+ const L=34,R=12,T=14,B=26,lo=.4,hi=.8,X=i=>L+(Wd-L-R)*i/(WK.length-1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ let h="";for(let v=.4;v<=.801;v+=.1)h+=`<line x1="${L}" x2="${Wd-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--mute)">${v.toFixed(1)}</text>`;
+ [0,5,10,15].forEach(i=>h+=`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${i?i===15?"end":"middle":"start"}" font-size="12" fill="var(--mute)">Wk ${WK[i]}</text>`);
+ const path=d=>d.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ");
+ if(cs!=="avg")h+=`<path d="${path(SER.avg.d)}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 5"/>`;
+ h+=`<path d="${path(S.d)}" fill="none" stroke="var(--vine2)" stroke-width="3" stroke-linejoin="round"/>`;
+ S.ev.forEach(([w],n)=>{const i=WK.indexOf(w);h+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(S.d[i]).toFixed(1)}" r="10" fill="var(--wine)" stroke="var(--card)" stroke-width="2"/><text x="${X(i).toFixed(1)}" y="${(Y(S.d[i])+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${n+1}</text>`;});
+ cSvg.innerHTML=h;}
+function setCrop(k){cs=k;$$("#cChips button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===k));
+ $("#cTitle").textContent=k==="avg"?"Crop development":SER[k].name;
+ $("#cEv").innerHTML=(k==="avg"?"":`<li><b>– – –</b><span style="color:var(--mute)">dashed = co-op average</span></li>`)+SER[k].ev.map(([w,t],n)=>`<li><b>${n+1} · Wk ${w}</b><span>${t}</span></li>`).join("");drawCrop();}
+$("#cChips").onclick=e=>{const b=e.target.closest("button");if(b)setCrop(b.dataset.s);};
+const cro=new ResizeObserver(drawCrop);cro.observe(cSvg);
+$("#copySum").onclick=()=>copy("GeoFly season 2027 (simulated): 148 alerts, 104 confirmed (70%), found 2.4 days earlier, 1,240 km driving saved. All contract KPIs met; 2028 rental starts automatically.","Summary copied");
+
+// toast with undo
+let tUndo=null;
+function toast(t,undo){$("#tTxt").textContent=t;tUndo=undo||null;$("#tUndo").hidden=!undo;$("#toast").classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>{$("#toast").classList.remove("on");tUndo=null;},undo?5000:2600);}
+$("#tUndo").onclick=()=>{if(tUndo)tUndo();tUndo=null;$("#toast").classList.remove("on");};
+
+// onboarding
+const store={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}}};
+const sl=$("#slides");let oi=0;
+function obPage(){oi=Math.round(sl.scrollLeft/sl.clientWidth);$$("#pg i").forEach((d,i)=>d.classList.toggle("on",i===oi));$("#oNext").textContent=oi===2?"Start":"Next";}
+sl.addEventListener("scroll",()=>requestAnimationFrame(obPage));
+function obClose(){$("#onb").classList.remove("on");store.set("geofly-m-onb","1");}
+function obOpen(){$("#onb").classList.add("on");sl.scrollLeft=0;obPage();$("#oNext").focus();}
+$("#oNext").onclick=()=>{if(oi>=2)obClose();else sl.scrollTo({left:(oi+1)*sl.clientWidth,behavior:"smooth"});};
+$("#oSkip").onclick=obClose;$("#helpBtn").onclick=obOpen;
+document.addEventListener("keydown",e=>{if($("#onb").classList.contains("on")){if(e.key==="ArrowRight")$("#oNext").click();if(e.key==="ArrowLeft")sl.scrollTo({left:Math.max(0,oi-1)*sl.clientWidth,behavior:"smooth"});if(e.key==="Escape")obClose();}
+ else if(e.key==="Escape"&&sel)$("#dBack").click();});
+
+// routing
+const VIEWS=["today","map","route","season"];
+function show(){const h=location.hash.slice(1);
+ const m=/^plot-(p-\d+)$/.exec(h);
+ if(m){if(!$(".view.on"))$("#v-today").classList.add("on");openPlot(m[1].toUpperCase(),false);return;}
+ if(sel)closePlot();
+ const v=VIEWS.includes(h)?h:"today";
+ VIEWS.forEach(n=>$("#v-"+n).classList.toggle("on",n===v));
+ $$(".tabs a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+ if(v==="season")requestAnimationFrame(drawCrop);if(v==="map")drawMap();if(v==="route")drawRoute();
+ window.scrollTo(0,0);}
+window.addEventListener("hashchange",show);window.addEventListener("popstate",show);
+route=orderBy(TOP4);drawList();setCrop("avg");show();
+if(!store.get("geofly-m-onb"))obOpen();
+}
+</script>
+</body>
+</html>
